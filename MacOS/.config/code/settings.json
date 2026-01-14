@@ -9,7 +9,7 @@
     "editor.hover.delay": 200,
     "editor.suggestSelection": "first",
     "editor.quickSuggestionsDelay": 0,
-    "editor.fontSize": 14,
+    "editor.fontSize": 15,
     "editor.rulers": [
         80
     ],
@@ -19,6 +19,10 @@
     "files.associations": {
         "**/pipelines/**/*.yml": "azure-pipelines",
         "pipeline*.yml": "azure-pipelines"
+    },
+    "files.encoding": "utf8",
+    "[csharp]": {
+        "files.encoding": "utf8bom"
     },
     "search.exclude": {
         "**/node_modules": true,
@@ -33,11 +37,16 @@
         "**/.vs": true
     },
     "window.density.editorTabHeight": "compact",
+    "workbench.colorTheme": "Default Light Modern",
+    "workbench.preferredLightColorTheme": "JetBrains Rider New UI Light",
+    "workbench.preferredDarkColorTheme": "JetBrains Rider New UI Dark",
     "workbench.startupEditor": "none",
-    "workbench.iconTheme": "vscode-icons",
+    "workbench.iconTheme": "vscode-jetbrains-icon-theme-2023-auto",
     "workbench.tips.enabled": false,
     "workbench.tree.indent": 10,
     "workbench.tree.renderIndentGuides": "none",
+    "terminal.integrated.fontFamily": "'Mononoki Nerd Font', Regular",
+    "terminal.integrated.fontSize": 15,
     "telemetry.telemetryLevel": "off",
     "diffEditor.ignoreTrimWhitespace": false,
     "security.workspace.trust.untrustedFiles": "open",
@@ -56,11 +65,6 @@
         }
     ],
     "window.autoDetectColorScheme": true,
-    "files.encoding": "utf8",
-    "[csharp]": {
-        "files.encoding": "utf8bom"
-    },
-    "workbench.colorTheme": "Default Light Modern",
     "github.copilot.editor.enableAutoCompletions": true,
     "github.copilot.chat.codesearch.enabled": true
 }
