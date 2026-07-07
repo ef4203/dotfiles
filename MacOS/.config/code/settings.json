@@ -37,7 +37,7 @@
         "**/.vs": true
     },
     "window.density.editorTabHeight": "compact",
-    "workbench.colorTheme": "Default Light Modern",
+    "workbench.colorTheme": "Light Modern",
     "workbench.preferredLightColorTheme": "JetBrains Rider New UI Light",
     "workbench.preferredDarkColorTheme": "JetBrains Rider New UI Dark",
     "workbench.startupEditor": "none",
@@ -66,5 +66,16 @@
     ],
     "window.autoDetectColorScheme": true,
     "github.copilot.editor.enableAutoCompletions": true,
-    "github.copilot.chat.codesearch.enabled": true
+    "github.copilot.chat.codesearch.enabled": true,
+    "json.schemaDownload.trustedDomains": {
+        "https://developer.microsoft.com/json-schemas/": true,
+        "https://docs.renovatebot.com": true,
+        "https://json-schema.org/": true,
+        "https://json.schemastore.org/": true,
+        "https://raw.githubusercontent.com/devcontainers/spec/": true,
+        "https://raw.githubusercontent.com/microsoft/vscode/": true,
+        "https://schemastore.azurewebsites.net/": true,
+        "https://www.schemastore.org/": true
+    },
+    "claudeCode.preferredLocation": "panel"
 }
