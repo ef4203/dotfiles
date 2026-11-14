@@ -16,6 +16,11 @@ filetype plugin indent on
 " Enable syntax highlighting
 syntax on
 
+" Disable syntax highlighting in diff sessions (vimdiff / vim -d)
+if &diff
+  syntax off
+endif
+
 " Disable swap file
 set noswapfile
 
@@ -50,8 +55,20 @@ set numberwidth=6
 set encoding=utf-8
 
 " Set the colorscheme and cursorline
-colorscheme morning
-set cursorline
+set termguicolors
+colorscheme slate
+" set cursorline
+
+" Use the terminal's own background instead of slate's
+highlight Normal   ctermbg=NONE guibg=NONE
+highlight NonText  ctermbg=NONE guibg=NONE
+highlight LineNr   ctermbg=NONE guibg=NONE
+
+" Clear Diff Colors
+highlight DiffAdd    cterm=NONE ctermfg=NONE ctermbg=22  gui=NONE guifg=NONE guibg=#225c2b
+highlight DiffDelete cterm=NONE ctermfg=NONE ctermbg=52  gui=NONE guifg=NONE guibg=#7a2936
+highlight DiffChange cterm=NONE ctermfg=NONE ctermbg=22  gui=NONE guifg=NONE guibg=#225c2b
+highlight DiffText   cterm=NONE ctermfg=NONE ctermbg=29  gui=NONE guifg=NONE guibg=#38a660
 
 " Access the system clipboard
 set clipboard=unnamed
@@ -111,7 +128,7 @@ set noerrorbells visualbell t_vb=
 autocmd GUIEnter * set visualbell t_vb=
 
 " Disable Scrollbar
-set guioptions=Ace 
+set guioptions=Ace
 
 " Set Font and Font Size
 set guifont=HackNFM-Regular:h14
@@ -120,14 +137,13 @@ set guifont=HackNFM-Regular:h14
 imap <C-BS> <C-W>
 
 " Show hiddeen files in the file explorer
-let NERDTreeShowHidden=1
+" let NERDTreeShowHidden=1
 
 " Toggle file explorer
-nnoremap <C-b> :NERDTreeToggle<CR>
+"nnoremap <C-b> :NERDTreeToggle<CR>
 
 " Toggle fuzzy finder
-nnoremap <C-f> :CtrlP<CR>
+" nnoremap <C-f> :CtrlP<CR>
 
 " Map terminal
 nnoremap <C-t> :term<CR>
-

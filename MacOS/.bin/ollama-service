@@ -1,0 +1,224 @@
+#!/usr/bin/python3
+
+import ctypes
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+from ctypes import CFUNCTYPE, c_char_p, c_double, c_long, c_void_p
+
+OLLAMA = shutil.which("ollama") or "/opt/homebrew/bin/ollama"
+URL = "http://127.0.0.1:11434"
+PIDFILE = os.path.expanduser("~/.ollama_tray.pid")
+CHILD_ENV = "OLLAMA_TRAY_CHILD"
+
+objc = ctypes.CDLL("/usr/lib/libobjc.A.dylib")
+ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
+objc.objc_getClass.restype = c_void_p
+objc.objc_getClass.argtypes = [c_char_p]
+objc.sel_registerName.restype = c_void_p
+objc.sel_registerName.argtypes = [c_char_p]
+objc.objc_allocateClassPair.restype = c_void_p
+objc.objc_allocateClassPair.argtypes = [c_void_p, c_char_p, ctypes.c_size_t]
+objc.class_addMethod.argtypes = [c_void_p, c_void_p, c_void_p, c_char_p]
+objc.objc_registerClassPair.argtypes = [c_void_p]
+
+
+def cls(name):
+    return objc.objc_getClass(name.encode())
+
+
+def sel(name):
+    return objc.sel_registerName(name.encode())
+
+
+def msg(obj, selector, *args, restype=c_void_p):
+    # objc_msgSend is variadic; arm64 needs the exact signature per call.
+    types = []
+    for a in args:
+        if isinstance(a, float):
+            types.append(c_double)
+        elif isinstance(a, int):
+            types.append(c_long)
+        else:
+            types.append(c_void_p)
+    fn = ctypes.cast(objc.objc_msgSend, CFUNCTYPE(restype, c_void_p, c_void_p, *types))
+    return fn(obj, sel(selector), *args)
+
+
+def nsstring(s):
+    return msg(cls("NSString"), "stringWithUTF8String:", s.encode())
+
+
+def is_running():
+    try:
+        urllib.request.urlopen(URL, timeout=0.5)
+        return True
+    except Exception:
+        return False
+
+
+proc = None
+
+
+def stop_ollama():
+    global proc
+    if proc and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    else:
+        subprocess.run(["pkill", "-f", "ollama serve"])
+    proc = None
+
+
+def start_ollama():
+    global proc
+    proc = subprocess.Popen([OLLAMA, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+status_item = status_label = toggle_item = None
+
+
+def refresh():
+    running = is_running()
+    msg(status_label, "setTitle:", nsstring("Status: running" if running else "Status: stopped"))
+    msg(toggle_item, "setTitle:", nsstring("Stop Ollama" if running else "Start Ollama"))
+
+
+IMP = CFUNCTYPE(None, c_void_p, c_void_p, c_void_p)
+
+
+def on_toggle(self, _cmd, _sender):
+    if is_running():
+        stop_ollama()
+    else:
+        start_ollama()
+    refresh()
+
+
+def on_tick(self, _cmd, _timer):
+    refresh()
+
+
+def on_quit(self, _cmd, _sender):
+    msg(msg(cls("NSApplication"), "sharedApplication"), "terminate:", None)
+
+
+def on_signal(signum, frame):
+    stop_ollama()
+    try:
+        os.remove(PIDFILE)
+    except OSError:
+        pass
+    os._exit(0)
+
+
+def main():
+    global status_item, status_label, toggle_item
+
+    with open(PIDFILE, "w") as f:
+        f.write(str(os.getpid()))
+    signal.signal(signal.SIGTERM, on_signal)
+    signal.signal(signal.SIGINT, on_signal)
+
+    imps = [IMP(on_toggle), IMP(on_tick), IMP(on_quit)]  # keep references alive
+    delegate_cls = objc.objc_allocateClassPair(cls("NSObject"), b"OllamaTrayDelegate", 0)
+    for name, imp in zip(("toggle:", "tick:", "quit:"), imps):
+        objc.class_addMethod(delegate_cls, sel(name), ctypes.cast(imp, c_void_p), b"v@:@")
+    objc.objc_registerClassPair(delegate_cls)
+    delegate = msg(msg(delegate_cls, "alloc"), "init")
+
+    app = msg(cls("NSApplication"), "sharedApplication")
+    msg(app, "setActivationPolicy:", 1)  # accessory: no Dock icon
+
+    status_item = msg(msg(cls("NSStatusBar"), "systemStatusBar"), "statusItemWithLength:", -1.0)
+    msg(status_item, "retain")
+    msg(msg(status_item, "button"), "setTitle:", nsstring("🤖"))
+
+    menu = msg(msg(cls("NSMenu"), "alloc"), "init")
+    msg(menu, "setAutoenablesItems:", 0)
+
+    def add_item(title, action):
+        item = msg(msg(cls("NSMenuItem"), "alloc"), "initWithTitle:action:keyEquivalent:",
+                   nsstring(title), sel(action) if action else None, nsstring(""))
+        if action:
+            msg(item, "setTarget:", delegate)
+        msg(item, "setEnabled:", 1 if action else 0)
+        msg(menu, "addItem:", item)
+        return item
+
+    status_label = add_item("Status: ...", None)
+    toggle_item = add_item("Start Ollama", "toggle:")
+    msg(menu, "addItem:", msg(cls("NSMenuItem"), "separatorItem"))
+    add_item("Quit", "quit:")
+    msg(status_item, "setMenu:", menu)
+
+    if not is_running():
+        start_ollama()
+    refresh()
+    msg(cls("NSTimer"), "scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:",
+        1.0, delegate, sel("tick:"), None, 1)
+    msg(app, "run")
+
+
+HELP = """Usage: ollama_tray.py <command>
+
+Commands:
+  start   Start Ollama and show a 🤖 in the menu bar
+  stop    Remove the menu bar item and stop Ollama
+
+Any other command (or none) shows this help."""
+
+
+def tray_pid():
+    try:
+        pid = int(open(PIDFILE).read())
+        os.kill(pid, 0)
+        return pid
+    except (OSError, ValueError):
+        return None
+
+
+def cmd_start():
+    if tray_pid():
+        print("Already running.")
+        return
+    env = dict(os.environ, **{CHILD_ENV: "1"})
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "start"], env=env,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    print("Started.")
+
+
+def cmd_stop():
+    pid = tray_pid()
+    if pid:
+        os.kill(pid, signal.SIGTERM)
+        for _ in range(100):
+            if not tray_pid():
+                break
+            time.sleep(0.1)
+        else:
+            os.kill(pid, signal.SIGKILL)
+    subprocess.run(["pkill", "-f", "ollama serve"])
+    try:
+        os.remove(PIDFILE)
+    except OSError:
+        pass
+    print("Stopped.")
+
+
+if __name__ == "__main__":
+    command = sys.argv[1] if len(sys.argv) == 2 else None
+    if command == "start":
+        main() if os.environ.get(CHILD_ENV) else cmd_start()
+    elif command == "stop":
+        cmd_stop()
+    else:
+        print(HELP)
