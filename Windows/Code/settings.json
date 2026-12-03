@@ -1,34 +1,23 @@
 {
-  "editor.formatOnPaste": true,
-  "editor.formatOnSave": true,
   "editor.dragAndDrop": false,
+  "editor.formatOnSaveMode": "modificationsIfAvailable",
   "editor.renderWhitespace": "boundary",
   "editor.folding": false,
   "editor.codeLens": false,
   "editor.minimap.enabled": false,
   "editor.colorDecorators": false,
   "editor.hover.delay": 200,
-  "editor.formatOnType": true,
   "editor.suggestSelection": "first",
   "editor.quickSuggestionsDelay": 0,
+  "editor.rulers": [80],
+  "explorer.confirmDelete": false,
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true,
-  "files.exclude": {
-    "**/.vs": true,
-    "**/*.csproj.user": true,
-    "**/bin": true,
-    "**/node_modules": true,
-    "**/obj": true
+  "files.associations": {
+    "**/pipelines/**/*.yml": "azure-pipelines",
+    "pipeline*.yml": "azure-pipelines",
   },
-  "explorer.openEditors.visible": 0,
-  "workbench.startupEditor": "none",
-  "workbench.iconTheme": "material-icon-theme",
-  "workbench.activityBar.visible": false,
-  "workbench.editor.showTabs": true,
-  "workbench.settings.editor": "json",
-  "workbench.useExperimentalGridLayout": true,
-  "window.menuBarVisibility": "default",
-  "breadcrumbs.enabled": false,
+  "files.encoding": "utf8",
   "search.exclude": {
     "**/node_modules": true,
     "**/bower_components": true,
@@ -39,37 +28,65 @@
     "**/.gh-pages": true,
     "**/bin": true,
     "**/obj": true,
-    "**/.vs": true
+    "**/.vs": true,
   },
-  "emmet.includeLanguages": {
-    "aspnetcorerazor": "html"
-  },
+  "window.density.editorTabHeight": "compact",
+  "workbench.colorTheme": "JetBrains Rider New UI Dark",
+  "workbench.preferredLightColorTheme": "JetBrains Rider New UI Light",
+  "workbench.preferredDarkColorTheme": "JetBrains Rider Dark Theme",
+  "workbench.startupEditor": "none",
+  "workbench.tips.enabled": false,
+  "workbench.tree.indent": 6,
+  "terminal.integrated.fontFamily": "'Mononoki Nerd Font', Regular",
+  "telemetry.telemetryLevel": "off",
+  "diffEditor.ignoreTrimWhitespace": false,
+  "security.workspace.trust.untrustedFiles": "open",
+  "vim.camelCaseMotion.enable": true,
   "vim.useSystemClipboard": true,
   "vim.useCtrlKeys": false,
   "vim.handleKeys": {},
   "vim.normalModeKeyBindings": [
     {
       "before": [";"],
-      "after": [":"]
-    }
+      "after": [":"],
+    },
   ],
-  "cSpell.showStatus": false,
-  "cSpell.allowCompoundWords": true,
-  "cSpell.language": "en,de",
-  "terminal.integrated.cursorBlinking": true,
-  "[html]": {
-    "editor.defaultFormatter": "HookyQR.beautify"
+  "window.autoDetectColorScheme": true,
+  "github.copilot.editor.enableAutoCompletions": true,
+  "github.copilot.chat.codesearch.enabled": true,
+  "json.schemaDownload.trustedDomains": {
+    "https://developer.microsoft.com/json-schemas/": true,
+    "https://docs.renovatebot.com": true,
+    "https://json-schema.org/": true,
+    "https://json.schemastore.org/": true,
+    "https://raw.githubusercontent.com/devcontainers/spec/": true,
+    "https://raw.githubusercontent.com/microsoft/vscode/": true,
+    "https://schemastore.azurewebsites.net/": true,
+    "https://www.schemastore.org/": true,
   },
-  "[typescript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  "claudeCode.preferredLocation": "sidebar",
+  "update.mode": "manual",
+  "extensions.autoUpdate": "off",
+  "git.decorations.enabled": true,
+  "explorer.decorations.colors": true,
+  "workbench.colorCustomizations": {
+    "gitDecoration.ignoredResourceForeground": "#808080",
   },
-  "[scss]": {
-    "editor.defaultFormatter": "HookyQR.beautify"
-  },
-  "[jsonc]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
-  },
-  "vsintellicode.modify.editor.suggestSelection": "automaticallyOverrodeDefaultValue",
-  "explorer.confirmDragAndDrop": false,
-  "explorer.confirmDelete": false
+  "github.copilot.chat.claudeAgent.allowDangerouslySkipPermissions": true,
+  "dev.containers.experimentalAppleContainerSupport": true,
+  "dev.containers.logLevel": "info",
+  "dev.containers.lockfile": false,
+  "workbench.editor.showTabs": "none",
+  "workbench.activityBar.location": "top",
+  "workbench.tree.renderIndentGuides": "always",
+  "claudeCode.useTerminal": true,
+  "editor.wordWrap": "on",
+  "editor.wrappingIndent": "indent",
+  "editor.scrollbar.verticalScrollbarSize": 2,
+  "editor.scrollbar.horizontalScrollbarSize": 2,
+  "terminal.integrated.fontSize": 14,
+  "workbench.iconTheme": "vscode-jetbrains-icon-theme-2023-auto",
+  "locHint.fontSize": 80,
+  "locHint.enabled": true,
 }
+
