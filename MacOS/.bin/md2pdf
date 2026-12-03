@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# md2pdf - convert a markdown file (or a directory of markdown files) to PDF
+# using pandoc inside a container (docker, podman or Apple container).
+set -euo pipefail
+
+IMAGE="${MD2PDF_IMAGE:-docker.io/pandoc/latex:latest}"
+MERMAID_IMAGE="${MD2PDF_MERMAID_IMAGE:-docker.io/minlag/mermaid-cli:11.4.2}"
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") --input INPUT --output OUTPUT [options]
+
+Convert markdown to a PDF using pandoc running in a container.
+
+Required:
+  -i, --input INPUT      A markdown file (.md/.markdown), or a directory. For a
+                         directory, all markdown files in it are combined in
+                         alphabetical order.
+  -o, --output OUTPUT    Path of the PDF to create.
+
+Options:
+      --toc, --table-of-contents
+                         Add a table of contents after the first heading.
+  -a, --author NAME      Author, shown top left on every page.
+                         Default: output of 'git config user.name' (or empty).
+  -d, --date DATE        Date, shown top right on every page.
+                         Default: current date and time, e.g. "2026-11-24 14:09".
+  -h, --help             Show this help.
+
+Requires one of: docker, podman, container (Apple containers).
+Environment: MD2PDF_IMAGE overrides the pandoc image (default: $IMAGE)
+             MD2PDF_MERMAID_IMAGE overrides the mermaid image (default: $MERMAID_IMAGE)
+EOF
+}
+
+die() { echo "Error: $*" >&2; exit 1; }
+
+INPUT=""
+OUTPUT=""
+TOC=0
+AUTHOR=$(git config user.name 2>/dev/null || true)
+DATE=$(date '+%Y-%m-%d %H:%M')
+
+while [ "$#" -gt 0 ]; do
+  opt=$1
+  case "$opt" in
+    --toc|--table-of-contents|--table-of-conents) TOC=1; shift; continue ;;
+    -h|--help) usage; exit 0 ;;
+    --input=*|--output=*|--author=*|--date=*)
+      val=${opt#*=}; opt=${opt%%=*}; shift ;;
+    -i|--input|-o|--output|-a|--author|-d|--date)
+      if [ "$#" -lt 2 ]; then echo "Error: $opt needs a value" >&2; usage; exit 1; fi
+      val=$2; shift 2 ;;
+    *) echo "Error: unknown argument '$opt'" >&2; usage; exit 1 ;;
+  esac
+  case "$opt" in
+    -i|--input) INPUT=$val ;;
+    -o|--output) OUTPUT=$val ;;
+    -a|--author) AUTHOR=$val ;;
+    -d|--date) DATE=$val ;;
+  esac
+done
+
+if [ -z "$INPUT" ] || [ -z "$OUTPUT" ]; then
+  usage
+  exit 1
+fi
+
+# --- pick container runtime ---------------------------------------------------
+RUNTIME=""
+for rt in docker podman container; do
+  if command -v "$rt" >/dev/null 2>&1; then RUNTIME=$rt; break; fi
+done
+[ -n "$RUNTIME" ] || die "no container runtime found. Install docker, podman or Apple containers (https://github.com/apple/container)."
+
+# --- work dir -------------------------------------------------------------------
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+# --- resolve input --------------------------------------------------------------
+if [ -d "$INPUT" ]; then
+  SRC_DIR=$(cd "$INPUT" && pwd)
+  files=()
+  while IFS= read -r f; do files+=("$f"); done < <(
+    find "$SRC_DIR" -maxdepth 1 -type f \( -iname '*.md' -o -iname '*.markdown' \) | LC_ALL=C sort
+  )
+  [ "${#files[@]}" -gt 0 ] || die "no markdown files found in '$INPUT'"
+  : > "$WORK/input.md"
+  for f in "${files[@]}"; do
+    cat "$f" >> "$WORK/input.md"
+    printf '\n\n' >> "$WORK/input.md"
+  done
+elif [ -f "$INPUT" ]; then
+  case "$INPUT" in
+    *.md|*.MD|*.markdown) ;;
+    *) die "'$INPUT' is not a markdown file (.md/.markdown)" ;;
+  esac
+  SRC_DIR=$(cd "$(dirname "$INPUT")" && pwd)
+  cp "$INPUT" "$WORK/input.md"
+else
+  die "INPUT '$INPUT' does not exist"
+fi
+
+# --- mermaid diagrams: render ```mermaid blocks to PDF, replace by images -------
+if grep -q '^```mermaid' "$WORK/input.md"; then
+  awk -v dir="$WORK" '
+    /^```mermaid[[:space:]]*$/ { n++; inm=1; f=sprintf("%s/mermaid-%d.mmd", dir, n); printf "" > f; next }
+    inm && /^```[[:space:]]*$/ { inm=0; close(f); printf "![](/work/mermaid-%d.pdf){width=100%%}\n", n; next }
+    inm { print >> f; next }
+    { print }
+  ' "$WORK/input.md" > "$WORK/input.tmp" && mv "$WORK/input.tmp" "$WORK/input.md"
+  echo '{"executablePath":"/usr/bin/chromium-browser","args":["--no-sandbox"]}' > "$WORK/puppeteer.json"
+  chmod -R a+rwX "$WORK"
+  for mmd in "$WORK"/mermaid-*.mmd; do
+    base=$(basename "$mmd" .mmd)
+    "$RUNTIME" run --rm -v "$WORK:/work" "$MERMAID_IMAGE" \
+      -i "/work/$base.mmd" -o "/work/$base.pdf" -p /work/puppeteer.json \
+      -b white --pdfFit >/dev/null \
+      || die "mermaid rendering failed for $base"
+  done
+fi
+
+# --- output location -------------------------------------------------------------
+mkdir -p "$(dirname "$OUTPUT")"
+OUT_DIR=$(cd "$(dirname "$OUTPUT")" && pwd)
+OUT_NAME=$(basename "$OUTPUT")
+
+# --- styling (GitHub / VS Code markdown look) ----------------------------------
+cat > "$WORK/header.tex" <<'EOF'
+% Only packages present in the minimal pandoc/latex image are used.
+\usepackage{lmodern}\renewcommand{\familydefault}{\sfdefault}
+\usepackage{xcolor}
+\definecolor{ghborder}{HTML}{D0D7DE}
+\definecolor{ghlink}{HTML}{0969DA}
+\makeatletter
+\newcommand{\mdrule}{\nobreak\vspace{-1ex}\noindent{\color{ghborder}\rule{\linewidth}{0.6pt}}\nobreak\vspace{0.4ex}}
+\let\mdorigsection\section
+\let\mdorigsubsection\subsection
+\renewcommand\section{\@ifstar{\mdsec@s}{\mdsec@n}}
+\newcommand\mdsec@s[1]{\mdorigsection*{#1}\mdrule}
+\newcommand\mdsec@n[1]{\mdorigsection{#1}\mdrule}
+\renewcommand\subsection{\@ifstar{\mdsub@s}{\mdsub@n}}
+\newcommand\mdsub@s[1]{\mdorigsubsection*{#1}\mdrule}
+\newcommand\mdsub@n[1]{\mdorigsubsection{#1}\mdrule}
+\makeatother
+\setlength{\parskip}{0.8em}
+\setlength{\parindent}{0pt}
+\linespread{1.15}
+\definecolor{rowblue}{HTML}{E8F1FB}
+\renewcommand{\arraystretch}{1.5}
+\AtBeginDocument{\definecolor{shadecolor}{HTML}{F6F8FA}}
+% Running header: author left, date right (pandoc's \author/\date override these
+% empty defaults). Page number centred in the footer.
+\author{}\date{}
+\makeatletter
+\def\ps@mdstyle{\let\@mkboth\@gobbletwo
+  \def\@oddhead{\hbox to\textwidth{{\color[HTML]{57606A}\small\@author\hfill\@date}}}%
+  \let\@evenhead\@oddhead
+  \def\@oddfoot{\hfil{\color[HTML]{57606A}\small\thepage}\hfil}%
+  \let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{mdstyle}
+EOF
+
+cat > "$WORK/table-style.lua" <<'EOF'
+-- Bold header cells; explicit, page-independent row shading.
+local function shade(row, color)
+  local n = #row.cells
+  for k, cell in ipairs(row.cells) do
+    local raw = pandoc.RawInline("latex",
+      "\\cellcolor{" .. color .. "}" .. ((k == 1) and "\\setlength{\\leftskip}{6pt}" or ""))
+    local first = cell.contents[1]
+    if first and (first.t == "Plain" or first.t == "Para") then
+      local new = { raw }
+      for _, x in ipairs(first.content) do table.insert(new, x) end
+      first.content = new
+    else
+      local new = { pandoc.Plain({raw}) }
+      for _, x in ipairs(cell.contents) do table.insert(new, x) end
+      cell.contents = new
+    end
+  end
+end
+
+function Table(tbl)
+  for _, row in ipairs(tbl.head.rows) do
+    for _, cell in ipairs(row.cells) do
+      for _, blk in ipairs(cell.contents) do
+        if blk.t == "Plain" or blk.t == "Para" then
+          blk.content = { pandoc.Strong(blk.content) }
+        end
+      end
+    end
+    shade(row, "rowblue")
+  end
+  local i = 0
+  for _, body in ipairs(tbl.bodies) do
+    for _, row in ipairs(body.body) do
+      i = i + 1
+      shade(row, (i % 2 == 1) and "white" or "rowblue")
+    end
+  end
+  return tbl
+end
+
+-- Optional table of contents after the first level-1 heading.
+function Pandoc(doc)
+  if doc.meta.mdtoc == true then
+    local pos = #doc.blocks + 1
+    for i, blk in ipairs(doc.blocks) do
+      if blk.t == "Header" and blk.level == 1 then pos = i + 1; break end
+    end
+    if pos > #doc.blocks + 1 then pos = #doc.blocks + 1 end
+    table.insert(doc.blocks, pos,
+      pandoc.RawBlock("latex", "\\setcounter{tocdepth}{3}\\tableofcontents\\clearpage"))
+  end
+  return doc
+end
+EOF
+
+META=()
+[ -n "$AUTHOR" ] && META+=(-M "author=$AUTHOR")
+[ -n "$DATE" ] && META+=(-M "date=$DATE")
+[ "$TOC" -eq 1 ] && META+=(-M "mdtoc=true")
+
+# --- run pandoc ------------------------------------------------------------------
+"$RUNTIME" run --rm \
+  -v "$WORK:/work" \
+  -v "$SRC_DIR:/src:ro" \
+  -v "$OUT_DIR:/out" \
+  "$IMAGE" \
+  /work/input.md \
+  --from markdown+pipe_tables+task_lists+emoji+yaml_metadata_block \
+  --resource-path=/src \
+  --include-in-header=/work/header.tex \
+  --lua-filter=/work/table-style.lua \
+  --syntax-highlighting=pygments \
+  -V geometry:margin=2.5cm \
+  -V fontsize=11pt \
+  -V classoption=table \
+  ${META[@]+"${META[@]}"} \
+  -V colorlinks=true \
+  -V linkcolor=ghlink -V urlcolor=ghlink -V toccolor=ghlink \
+  -o "/out/$OUT_NAME" \
+  || die "pandoc failed"
+
+echo "Created $OUT_DIR/$OUT_NAME"
