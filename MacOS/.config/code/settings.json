@@ -9,7 +9,9 @@
   "editor.hover.delay": 200,
   "editor.suggestSelection": "first",
   "editor.quickSuggestionsDelay": 0,
-  "editor.rulers": [80],
+  "editor.rulers": [
+    80
+  ],
   "explorer.confirmDelete": false,
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true,
@@ -50,8 +52,12 @@
   "vim.handleKeys": {},
   "vim.normalModeKeyBindings": [
     {
-      "before": [";"],
-      "after": [":"],
+      "before": [
+        ";"
+      ],
+      "after": [
+        ":"
+      ],
     },
   ],
   "window.autoDetectColorScheme": true,
@@ -92,4 +98,10 @@
   "workbench.iconTheme": "vscode-jetbrains-icon-theme-2023-auto",
   "locHint.fontSize": 70,
   "locHint.enabled": true,
+  "workbench.editorAssociations": {
+    "*.md": "vscode.markdown.preview.editor"
+  },
+  "workbench.diffEditorAssociations": {
+    "*.md": "default"
+  }
 }
